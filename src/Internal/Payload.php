@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Ksuid\Internal;
 
-use TinyBlocks\Encoder\Base62;
 use TinyBlocks\Ksuid\Exceptions\InvalidPayloadSize;
 
 final readonly class Payload
@@ -32,11 +31,7 @@ final readonly class Payload
 
     public static function fromBytes(string $value): Payload
     {
-        $decoder = Base62::from(value: $value);
-        $bytes = $decoder->decode();
-        $payload = substr($bytes, -self::PAYLOAD_BYTES);
-
-        return new Payload(value: $payload);
+        return new Payload(value: substr($value, -self::PAYLOAD_BYTES));
     }
 
     public function getValue(): string
