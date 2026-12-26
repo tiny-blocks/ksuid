@@ -4,8 +4,13 @@
     "license": "MIT",
     "type": "library",
     "keywords": [
+        "php",
         "ksuid",
+        "unique-id",
+        "identifier",
         "k-sortable",
+        "open-source",
+        "sortable-id",
         "tiny-blocks",
         "unique-identifier"
     ],
