@@ -6,19 +6,20 @@
 * [Installation](#installation)
 * [How to use](#how-to-use)
     + [Creating a Ksuid](#creating-a-ksuid)
+    + [Reading a Ksuid](#reading-a-ksuid)
     + [Inspecting a Ksuid](#inspecting-a-ksuid)
-    + [Comparing Ksuids](#comparing-ksuids)
-    + [Writing and reading a Ksuid](#writing-and-reading-a-ksuid)
-* [FAQ](#faq)
+    + [Comparing](#comparing)
+    + [JSON](#json)
 * [License](#license)
 * [Contributing](#contributing)
 
 ## Overview
 
-Ksuid stands for [K-Sortable Unique Identifier](https://www.twilio.com/en-us/blog/developers/a-brief-history-of-the-uuid).
-It's a way to generate globally unique IDs which are partially chronologically sortable.
+Creates and reads [KSUIDs](https://github.com/segmentio/ksuid), globally unique identifiers that sort by creation time.
+Each one holds a timestamp in seconds and 16 random bytes, written as 27 characters that any other implementation of the
+format can read.
 
-The text of a `Ksuid` has 27 characters and is compatible with the other implementations of the format.
+The order is exact to the second. Two identifiers created in the same second have no defined order.
 
 ## Installation
 
@@ -28,12 +29,9 @@ composer require tiny-blocks/ksuid
 
 ## How to use
 
-The library exposes a concrete implementation through the `Ksuid` class.
-
 ### Creating a Ksuid
 
-With the `random` method, a new instance of type `Ksuid` is created from a timestamp (_current unix timestamp - EPOCH_)
-and a payload (_cryptographically secure pseudo-random bytes_).
+`random()` creates an identifier from the current time and cryptographically secure random bytes.
 
 ```php
 <?php
@@ -44,52 +42,69 @@ use TinyBlocks\Ksuid\Ksuid;
 
 $ksuid = Ksuid::random();
 
-$ksuid->value();     # 2QzPUGEaAKHhVcQYrqQodbiZat1
-$ksuid->payload();   # 464932c1194da98e752145d72b8f0aab
-$ksuid->unixTime();  # 1686353450
-$ksuid->timestamp(); # 286353450
+echo $ksuid->value(); # 2QzPUGEaAKHhVcQYrqQodbiZat1
 ```
 
-You can also choose from other factory models.
+| Method                     | Creates a Ksuid from                       | Raises                                      |
+|----------------------------|--------------------------------------------|---------------------------------------------|
+| `random()`                 | The current time and random bytes.         | `TimestampOutOfRange`                       |
+| `fromPayload(value)`       | The text of a Ksuid, 27 Base62 characters. | `InvalidKsuid`                              |
+| `fromTimestamp(value)`     | A timestamp and random bytes.              | `TimestampOutOfRange`                       |
+| `from(payload, timestamp)` | 16 raw bytes and a timestamp.              | `InvalidPayloadSize`, `TimestampOutOfRange` |
+
+A timestamp is not a Unix time. It counts the seconds since the Ksuid epoch, so subtract `1400000000` from a Unix time
+before passing it. It has 32 bits and covers from May 2014 to June 2150. The exceptions are in
+`TinyBlocks\Ksuid\Exceptions`.
+
+### Reading a Ksuid
+
+`fromPayload()` reads back the text of a stored or received identifier.
 
 ```php
-Ksuid::from(payload: hex2bin('9850EEEC191BF4FF26F99315CE43B0C8'), timestamp: 286235327);
+<?php
 
-Ksuid::fromPayload(value: '0o5Fs0EELR0fUjHjbCnEtdUwQe3');
+declare(strict_types=1);
 
-Ksuid::fromTimestamp(value: 286235327);
+use TinyBlocks\Ksuid\Ksuid;
+
+$ksuid = Ksuid::fromPayload(value: '2QzPUGEaAKHhVcQYrqQodbiZat1');
+
+$ksuid->value();         # 2QzPUGEaAKHhVcQYrqQodbiZat1
+$ksuid->payload();       # 464932c1194da98e752145d72b8f0aab
+$ksuid->unixTime();      # 1686353450
+$ksuid->timestamp();     # 286353450
+strlen($ksuid->bytes()); # 20
 ```
 
-A timestamp counts the seconds since the Ksuid epoch, which is 1400000000 in Unix time. It has 32 bits, so it covers the
-dates from May 2014 to June 2150, and a value outside that range raises `TimestampOutOfRange`.
+`toString()` returns the same text as `value()`. `bytes()` returns the raw binary form.
 
-`fromPayload` reads the text of a `Ksuid`. It accepts exactly 27 characters of the Base62 alphabet, up to
-`aWgEPTl1tmebfsQzFP4bxwgy80V`, and raises `InvalidKsuid` for anything else.
+Anyone who has the text can read the creation time. The text is also case-sensitive, so store it in a column with a
+case-sensitive binary collation, otherwise the database does not keep its order.
 
 ### Inspecting a Ksuid
 
-You can inspect the components used to create a `Ksuid`, using the `inspectFrom` method.
+`inspectFrom()` returns the components of a text as an array, with the time in the default timezone of PHP. It raises
+`InvalidKsuidForInspection` when the text is not a Ksuid.
 
 ```php
-$ksuid = Ksuid::inspectFrom(ksuid: '2QzPUGEaAKHhVcQYrqQodbiZat1');
+<?php
+
+declare(strict_types=1);
+
+use TinyBlocks\Ksuid\Ksuid;
+
+date_default_timezone_set('America/Sao_Paulo');
+
+$components = Ksuid::inspectFrom(ksuid: '2QzPUGEaAKHhVcQYrqQodbiZat1');
+
+$components['time'];      # 2023-06-09 20:30:50 -0300 -03
+$components['payload'];   # 464932c1194da98e752145d72b8f0aab
+$components['timestamp']; # 286353450
 ```
 
-This will output the following array, with the time written in the default time zone of the runtime (here,
-`America/Sao_Paulo`):
+### Comparing
 
-```php
-[
-    'time'      => '2023-06-09 20:30:50 -0300 -03',
-    'payload'   => '464932c1194da98e752145d72b8f0aab',
-    'timestamp' => 286353450
-]
-```
-
-A text that is not a `Ksuid` raises `InvalidKsuidForInspection`.
-
-### Comparing Ksuids
-
-Two instances are equal when they hold the same timestamp and payload. Equal instances share the same `hashCode()`.
+Two instances are equal when they hold the same timestamp and payload. Equal instances have the same `hashCode()`.
 
 ```php
 <?php
@@ -100,34 +115,30 @@ use TinyBlocks\Ksuid\Ksuid;
 
 $ksuid = Ksuid::random();
 
-$ksuid->equals(other: Ksuid::random());                            # false
 $ksuid->equals(other: Ksuid::fromPayload(value: $ksuid->value())); # true
+$ksuid->equals(other: Ksuid::random());                            # false
 ```
 
-### Writing and reading a Ksuid
+### JSON
 
-`value()`, `toString()` and `json_encode` give the same text, which `fromPayload` reads back.
+`json_encode()` writes a Ksuid as its text. [tiny-blocks/mapper](https://github.com/tiny-blocks/mapper), when installed,
+writes the same text and reads it back.
 
 ```php
-json_encode(['id' => Ksuid::fromPayload(value: '2QzPUGEaAKHhVcQYrqQodbiZat1')]); # {"id":"2QzPUGEaAKHhVcQYrqQodbiZat1"}
+<?php
+
+declare(strict_types=1);
+
+use TinyBlocks\Ksuid\Ksuid;
+
+$ksuid = Ksuid::fromPayload(value: '2QzPUGEaAKHhVcQYrqQodbiZat1');
+
+json_encode(['id' => $ksuid]); # {"id":"2QzPUGEaAKHhVcQYrqQodbiZat1"}
 ```
-
-[tiny-blocks/mapper](https://github.com/tiny-blocks/mapper) also writes a `Ksuid` as that text and reads it back. The
-library declares this with an attribute, so it does not require the mapper.
-
-## FAQ
-
-### 01. Why does a stored Ksuid show a date about 44 years in the future?
-
-It was created by `random()` in one of the versions from 1.3.1 to 2.0.5, which stored the Unix time without subtracting
-the Ksuid epoch. Its real date is `unixTime() - 1400000000`. Such a `Ksuid` also sorts after the ones created today.
-
-The [upgrade guide](https://github.com/tiny-blocks/ksuid/blob/main/UPGRADE.md) explains how to recognize them and what
-to do when a cursor or an index depends on the order.
 
 ## License
 
-Ksuid is licensed under [MIT](LICENSE).
+**Ksuid** is licensed under [MIT](LICENSE).
 
 ## Contributing
 
