@@ -5,11 +5,21 @@
 * [Overview](#overview)
 * [Installation](#installation)
 * [How to use](#how-to-use)
-    + [Creating a Ksuid](#creating-a-ksuid)
-    + [Reading a Ksuid](#reading-a-ksuid)
-    + [Inspecting a Ksuid](#inspecting-a-ksuid)
+    + [Creating](#creating)
+        - [random](#random)
+        - [fromPayload](#frompayload)
+        - [fromTimestamp](#fromtimestamp)
+        - [from](#from)
+    + [Reading](#reading)
+        - [Accessors](#accessors)
+        - [inspectFrom](#inspectfrom)
     + [Comparing](#comparing)
-    + [JSON](#json)
+        - [equals](#equals)
+        - [hashCode](#hashcode)
+    + [Converting](#converting)
+        - [value and toString](#value-and-tostring)
+        - [JSON](#json)
+* [FAQ](#faq)
 * [License](#license)
 * [Contributing](#contributing)
 
@@ -29,9 +39,7 @@ composer require tiny-blocks/ksuid
 
 ## How to use
 
-### Creating a Ksuid
-
-`random()` creates an identifier from the current time and cryptographically secure random bytes.
+Create an identifier with `random`, store its text, and read it back with `fromPayload`.
 
 ```php
 <?php
@@ -42,87 +50,126 @@ use TinyBlocks\Ksuid\Ksuid;
 
 $ksuid = Ksuid::random();
 
-echo $ksuid->value(); # 2QzPUGEaAKHhVcQYrqQodbiZat1
+$ksuid->value();    # 2QzPUGEaAKHhVcQYrqQodbiZat1
+$ksuid->unixTime(); # 1686353450
+
+$stored = Ksuid::fromPayload(value: $ksuid->value());
+
+$stored->equals(other: $ksuid); # true
 ```
 
-| Method                     | Creates a Ksuid from                       | Raises                                      |
-|----------------------------|--------------------------------------------|---------------------------------------------|
-| `random()`                 | The current time and random bytes.         | `TimestampOutOfRange`                       |
-| `fromPayload(value)`       | The text of a Ksuid, 27 Base62 characters. | `InvalidKsuid`                              |
-| `fromTimestamp(value)`     | A timestamp and random bytes.              | `TimestampOutOfRange`                       |
-| `from(payload, timestamp)` | 16 raw bytes and a timestamp.              | `InvalidPayloadSize`, `TimestampOutOfRange` |
+The short examples below use the same imports.
 
-A timestamp is not a Unix time. It counts the seconds since the Ksuid epoch, so subtract `1400000000` from a Unix time
-before passing it. It has 32 bits and covers from May 2014 to June 2150. The exceptions are in
-`TinyBlocks\Ksuid\Exceptions`.
+### Creating
 
-### Reading a Ksuid
+#### random
 
-`fromPayload()` reads back the text of a stored or received identifier.
+Creates an identifier from the current time and cryptographically secure random bytes.
+
+Raises `TinyBlocks\Ksuid\Exceptions\TimestampOutOfRange` when the clock is outside the range of a
+[timestamp](#fromtimestamp).
+
+#### fromPayload
+
+Reads the text of a stored or received identifier.
 
 ```php
-<?php
-
-declare(strict_types=1);
-
-use TinyBlocks\Ksuid\Ksuid;
-
-$ksuid = Ksuid::fromPayload(value: '2QzPUGEaAKHhVcQYrqQodbiZat1');
-
-$ksuid->value();         # 2QzPUGEaAKHhVcQYrqQodbiZat1
-$ksuid->payload();       # 464932c1194da98e752145d72b8f0aab
-$ksuid->unixTime();      # 1686353450
-$ksuid->timestamp();     # 286353450
-strlen($ksuid->bytes()); # 20
+Ksuid::fromPayload(value: '2QzPUGEaAKHhVcQYrqQodbiZat1')->timestamp(); # 286353450
 ```
 
-`toString()` returns the same text as `value()`. `bytes()` returns the raw binary form.
+Raises `InvalidKsuid` when the text is not made of 27 digits and letters, or is greater than the last Ksuid,
+`aWgEPTl1tmebfsQzFP4bxwgy80V`.
 
-Anyone who has the text can read the creation time. The text is also case-sensitive, so store it in a column with a
-case-sensitive binary collation, otherwise the database does not keep its order.
+#### fromTimestamp
 
-### Inspecting a Ksuid
-
-`inspectFrom()` returns the components of a text as an array, with the time in the default timezone of PHP. It raises
-`InvalidKsuidForInspection` when the text is not a Ksuid.
+Creates an identifier from a timestamp and random bytes. Use it to give an existing record an identifier that sorts by
+the date of the record.
 
 ```php
-<?php
+Ksuid::fromTimestamp(value: 1686353450 - 1400000000)->unixTime(); # 1686353450
+```
 
-declare(strict_types=1);
+**A timestamp is not a Unix time.** It counts the seconds since the Ksuid epoch, so subtract `1400000000` from the Unix
+time.
 
-use TinyBlocks\Ksuid\Ksuid;
+Raises `TimestampOutOfRange` when the timestamp does not fit in 32 bits, which cover from May 2014 to June 2150.
 
+#### from
+
+Creates an identifier from 16 raw bytes and a [timestamp](#fromtimestamp). The same input always gives the same
+identifier.
+
+```php
+Ksuid::from(payload: hex2bin('9850eeec191bf4ff26f99315ce43b0c8'), timestamp: 286235327)->value();
+# 2QvY46RV48o24bvF0IrbQrgdCmm
+```
+
+Raises `InvalidPayloadSize` when the payload does not have 16 bytes, and `TimestampOutOfRange` for the reason given
+in [fromTimestamp](#fromtimestamp).
+
+### Reading
+
+#### Accessors
+
+The examples come from the identifier `2QzPUGEaAKHhVcQYrqQodbiZat1`.
+
+| Method      | Returns                                              | Example                            |
+|-------------|------------------------------------------------------|------------------------------------|
+| `unixTime`  | The creation time, in seconds of Unix time.          | `1686353450`                       |
+| `timestamp` | The creation time, in seconds since the Ksuid epoch. | `286353450`                        |
+| `payload`   | The random bytes, in hexadecimal.                    | `464932c1194da98e752145d72b8f0aab` |
+| `bytes`     | The 20 raw bytes, timestamp first.                   | Binary data.                       |
+
+Anyone who has the identifier can read its creation time.
+
+#### inspectFrom
+
+Returns the parts of a text as an array, to look at an identifier by hand. The time is in the default timezone of PHP.
+
+```php
 date_default_timezone_set('America/Sao_Paulo');
-
-$components = Ksuid::inspectFrom(ksuid: '2QzPUGEaAKHhVcQYrqQodbiZat1');
-
-$components['time'];      # 2023-06-09 20:30:50 -0300 -03
-$components['payload'];   # 464932c1194da98e752145d72b8f0aab
-$components['timestamp']; # 286353450
+Ksuid::inspectFrom(ksuid: '2QzPUGEaAKHhVcQYrqQodbiZat1')['time']; # 2023-06-09 20:30:50 -0300 -03
 ```
+
+The other keys are `payload` and `timestamp`, as in the [accessors](#accessors).
+
+Raises `InvalidKsuidForInspection` when the text is not a Ksuid.
 
 ### Comparing
 
-Two instances are equal when they hold the same timestamp and payload. Equal instances have the same `hashCode()`.
+#### equals
+
+Tells whether two identifiers have the same timestamp and payload.
 
 ```php
-<?php
-
-declare(strict_types=1);
-
-use TinyBlocks\Ksuid\Ksuid;
-
 $ksuid = Ksuid::random();
-
-$ksuid->equals(other: Ksuid::fromPayload(value: $ksuid->value())); # true
-$ksuid->equals(other: Ksuid::random());                            # false
+$ksuid->equals(other: Ksuid::random()); # false
 ```
 
-### JSON
+#### hashCode
 
-`json_encode()` writes a Ksuid as its text. [tiny-blocks/mapper](https://github.com/tiny-blocks/mapper), when installed,
-writes the same text and reads it back.
+Returns the same text for equal identifiers. Use it as an array key, or to compare a Ksuid inside a
+[value object](https://github.com/tiny-blocks/value-object).
+
+```php
+$ksuid = Ksuid::random();
+$ksuid->hashCode() === Ksuid::fromPayload(value: $ksuid->value())->hashCode(); # true
+```
+
+### Converting
+
+#### value and toString
+
+Both return the text, which always has 27 characters, the number in `Ksuid::ENCODED_SIZE`.
+
+```php
+strlen(Ksuid::fromTimestamp(value: 0)->value()); # 27
+```
+
+#### JSON
+
+`json_encode` writes a Ksuid as its text. [tiny-blocks/mapper](https://github.com/tiny-blocks/mapper), which is not
+required, writes the same text and reads it back through [fromPayload](#frompayload).
 
 ```php
 <?php
@@ -130,11 +177,33 @@ writes the same text and reads it back.
 declare(strict_types=1);
 
 use TinyBlocks\Ksuid\Ksuid;
+use TinyBlocks\Mapper\Mapper;
 
-$ksuid = Ksuid::fromPayload(value: '2QzPUGEaAKHhVcQYrqQodbiZat1');
+final readonly class Order
+{
+    public function __construct(public Ksuid $id)
+    {
+    }
+}
 
-json_encode(['id' => $ksuid]); # {"id":"2QzPUGEaAKHhVcQYrqQodbiZat1"}
+$order = new Order(id: Ksuid::fromPayload(value: '2QzPUGEaAKHhVcQYrqQodbiZat1'));
+
+json_encode($order); # {"id":"2QzPUGEaAKHhVcQYrqQodbiZat1"}
+
+$stored = Mapper::create()->toObject(type: Order::class, source: '{"id":"2QzPUGEaAKHhVcQYrqQodbiZat1"}');
+
+$stored->id->equals(other: $order->id); # true
 ```
+
+## FAQ
+
+### 01. How should a Ksuid be stored?
+
+Store the text of `value` in a column of 27 characters with a case-sensitive binary collation, such as `ascii_bin` in
+MySQL. With another collation, two identifiers that differ only in letter case look the same, and the order by creation
+time is lost.
+
+To save space, store the result of `bytes` in a binary column of 20 bytes, which sorts in the same way.
 
 ## License
 
