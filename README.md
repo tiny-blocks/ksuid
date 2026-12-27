@@ -7,7 +7,9 @@
 * [How to use](#how-to-use)
     + [Creating](#creating)
         - [random](#random)
-        - [fromPayload](#frompayload)
+        - [fromString](#fromstring)
+        - [fromBytes](#frombytes)
+        - [fromUnixTime](#fromunixtime)
         - [fromTimestamp](#fromtimestamp)
         - [from](#from)
     + [Reading](#reading)
@@ -39,7 +41,7 @@ composer require tiny-blocks/ksuid
 
 ## How to use
 
-Create an identifier with `random`, store its text, and read it back with `fromPayload`.
+Create an identifier with `random`, store its text, and read it back with `fromString`.
 
 ```php
 <?php
@@ -53,7 +55,7 @@ $ksuid = Ksuid::random();
 $ksuid->value();    # 2QzPUGEaAKHhVcQYrqQodbiZat1
 $ksuid->unixTime(); # 1686353450
 
-$stored = Ksuid::fromPayload(value: $ksuid->value());
+$stored = Ksuid::fromString(value: $ksuid->value());
 
 $stored->equals(other: $ksuid); # true
 ```
@@ -69,28 +71,49 @@ Creates an identifier from the current time and cryptographically secure random 
 Raises `TinyBlocks\Ksuid\Exceptions\TimestampOutOfRange` when the clock is outside the range of a
 [timestamp](#fromtimestamp).
 
-#### fromPayload
+#### fromString
 
-Reads the text of a stored or received identifier.
+Reads the text of a stored or received identifier. `tryFromString` does the same, and returns `null` where this one
+raises.
 
 ```php
-Ksuid::fromPayload(value: '2QzPUGEaAKHhVcQYrqQodbiZat1')->timestamp(); # 286353450
+Ksuid::fromString(value: '2QzPUGEaAKHhVcQYrqQodbiZat1')->timestamp(); # 286353450
 ```
 
 Raises `InvalidKsuid` when the text is not made of 27 digits and letters, or is greater than the last Ksuid,
 `aWgEPTl1tmebfsQzFP4bxwgy80V`.
 
-#### fromTimestamp
+#### fromBytes
 
-Creates an identifier from a timestamp and random bytes. Use it to give an existing record an identifier that sorts by
-the date of the record.
+Reads the 20 raw bytes that `bytes` returns.
 
 ```php
-Ksuid::fromTimestamp(value: 1686353450 - 1400000000)->unixTime(); # 1686353450
+$ksuid = Ksuid::random();
+Ksuid::fromBytes(value: $ksuid->bytes())->equals(other: $ksuid); # true
 ```
 
-**A timestamp is not a Unix time.** It counts the seconds since the Ksuid epoch, so subtract `1400000000` from the Unix
-time.
+Raises `InvalidKsuid` when the value does not have 20 bytes, the number in `Ksuid::RAW_SIZE`.
+
+#### fromUnixTime
+
+Creates an identifier from a Unix time in seconds and random bytes. Use it to give an existing record an identifier that
+sorts by the date of the record.
+
+```php
+Ksuid::fromUnixTime(value: 1686353450)->unixTime(); # 1686353450
+```
+
+Raises `TimestampOutOfRange` for the reason given in [fromTimestamp](#fromtimestamp).
+
+#### fromTimestamp
+
+Creates an identifier from a timestamp and random bytes.
+
+```php
+Ksuid::fromTimestamp(value: 286353450)->unixTime(); # 1686353450
+```
+
+**A timestamp is not a Unix time.** It counts the seconds since the Ksuid epoch, which is `1400000000` in Unix time.
 
 Raises `TimestampOutOfRange` when the timestamp does not fit in 32 bits, which cover from May 2014 to June 2150.
 
@@ -153,14 +176,14 @@ Returns the same text for equal identifiers. Use it as an array key, or to compa
 
 ```php
 $ksuid = Ksuid::random();
-$ksuid->hashCode() === Ksuid::fromPayload(value: $ksuid->value())->hashCode(); # true
+$ksuid->hashCode() === Ksuid::fromString(value: $ksuid->value())->hashCode(); # true
 ```
 
 ### Converting
 
 #### value and toString
 
-Both return the text, which always has 27 characters, the number in `Ksuid::ENCODED_SIZE`.
+Both return the text, which always has 27 characters, the number in `Ksuid::ENCODED_SIZE`. So does a cast to string.
 
 ```php
 strlen(Ksuid::fromTimestamp(value: 0)->value()); # 27
@@ -169,7 +192,7 @@ strlen(Ksuid::fromTimestamp(value: 0)->value()); # 27
 #### JSON
 
 `json_encode` writes a Ksuid as its text. [tiny-blocks/mapper](https://github.com/tiny-blocks/mapper), which is not
-required, writes the same text and reads it back through [fromPayload](#frompayload).
+required, writes the same text and reads it back through [fromString](#fromstring).
 
 ```php
 <?php
@@ -186,7 +209,7 @@ final readonly class Order
     }
 }
 
-$order = new Order(id: Ksuid::fromPayload(value: '2QzPUGEaAKHhVcQYrqQodbiZat1'));
+$order = new Order(id: Ksuid::fromString(value: '2QzPUGEaAKHhVcQYrqQodbiZat1'));
 
 json_encode($order); # {"id":"2QzPUGEaAKHhVcQYrqQodbiZat1"}
 
@@ -203,7 +226,8 @@ Store the text of `value` in a column of 27 characters with a case-sensitive bin
 MySQL. With another collation, two identifiers that differ only in letter case look the same, and the order by creation
 time is lost.
 
-To save space, store the result of `bytes` in a binary column of 20 bytes, which sorts in the same way.
+To save space, store the result of `bytes` in a binary column of 20 bytes, which sorts in the same way, and read it back
+with [fromBytes](#frombytes).
 
 ## License
 

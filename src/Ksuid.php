@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TinyBlocks\Ksuid;
 
 use JsonSerializable;
+use Stringable;
 use TinyBlocks\Encoder\Base62;
 use TinyBlocks\Ksuid\Exceptions\InvalidKsuid;
 use TinyBlocks\Ksuid\Exceptions\InvalidKsuidForInspection;
@@ -19,15 +20,16 @@ use TinyBlocks\Mapper\ScalarCodec;
  * Globally unique, partially time-sortable identifier (KSUID).
  *
  * <p>Holds the seconds since the Ksuid epoch (1400000000 in Unix time, 2014-05-13 16:53:20 UTC) in 32 bits,
- * followed by a payload of 16 bytes. The text and the bytes sort by that time, to the second.</p>
+ * followed by a payload of 16 bytes. The text, the bytes, and the objects sort by that time, to the second.</p>
  */
-#[ScalarCodec(decode: 'fromPayload', encode: 'toString')]
-final readonly class Ksuid implements JsonSerializable
+#[ScalarCodec(decode: 'fromString', encode: 'toString')]
+final readonly class Ksuid implements Stringable, JsonSerializable
 {
+    public const int RAW_SIZE = 20;
     public const int ENCODED_SIZE = 27;
     private const string HASH_ALGORITHM = 'xxh128';
 
-    private function __construct(private Payload $payload, private Timestamp $timestamp)
+    private function __construct(private Timestamp $timestamp, private Payload $payload)
     {
     }
 
@@ -57,6 +59,24 @@ final readonly class Ksuid implements JsonSerializable
     }
 
     /**
+     * Creates a Ksuid from its raw bytes.
+     *
+     * <p>Reads back what <code>{@see Ksuid::bytes()}</code> returns.</p>
+     *
+     * @param string $value The 20 raw bytes, timestamp first.
+     * @return Ksuid The created instance.
+     * @throws InvalidKsuid If the value does not have exactly 20 bytes.
+     */
+    public static function fromBytes(string $value): Ksuid
+    {
+        if (strlen($value) !== self::RAW_SIZE) {
+            throw new InvalidKsuid(ksuid: $value);
+        }
+
+        return new Ksuid(payload: Payload::fromBytes(value: $value), timestamp: Timestamp::fromBytes(value: $value));
+    }
+
+    /**
      * Creates a Ksuid from a Base62-encoded value.
      *
      * <p>Reads back what <code>{@see Ksuid::value()}</code> writes.</p>
@@ -65,11 +85,23 @@ final readonly class Ksuid implements JsonSerializable
      * @return Ksuid The created instance.
      * @throws InvalidKsuid If the value does not have exactly 27 Base62 characters, or exceeds the greatest Ksuid.
      */
+    public static function fromString(string $value): Ksuid
+    {
+        return (Ksuid::tryFromString(value: $value) ?? throw new InvalidKsuid(ksuid: $value));
+    }
+
+    /**
+     * Creates a Ksuid from a Base62-encoded value.
+     *
+     * <p>Does the same as <code>{@see Ksuid::fromString()}</code>. The value is the whole Ksuid, not a payload.</p>
+     *
+     * @param string $value The Base62-encoded Ksuid value.
+     * @return Ksuid The created instance.
+     * @throws InvalidKsuid If the value does not have exactly 27 Base62 characters, or exceeds the greatest Ksuid.
+     */
     public static function fromPayload(string $value): Ksuid
     {
-        $bytes = EncodedKsuid::from(value: $value)->toBytes();
-
-        return new Ksuid(payload: Payload::fromBytes(value: $bytes), timestamp: Timestamp::fromBytes(value: $bytes));
+        return Ksuid::fromString(value: $value);
     }
 
     /**
@@ -81,17 +113,25 @@ final readonly class Ksuid implements JsonSerializable
      */
     public static function inspectFrom(string $ksuid): array
     {
-        try {
-            $inspected = Ksuid::fromPayload(value: $ksuid);
-        } catch (InvalidKsuid) {
-            throw new InvalidKsuidForInspection(ksuid: $ksuid);
-        }
+        $inspected = (Ksuid::tryFromString(value: $ksuid) ?? throw new InvalidKsuidForInspection(ksuid: $ksuid));
 
         return [
             'time'      => $inspected->timestamp->toUnixTimeFormatted(),
             'payload'   => $inspected->payload(),
             'timestamp' => $inspected->timestamp()
         ];
+    }
+
+    /**
+     * Creates a Ksuid from a Unix time with a random payload.
+     *
+     * @param int $value The Unix time in seconds.
+     * @return Ksuid The created instance.
+     * @throws TimestampOutOfRange If the time is outside the range of the timestamp, from 2014 to 2150.
+     */
+    public static function fromUnixTime(int $value): Ksuid
+    {
+        return new Ksuid(payload: Payload::random(), timestamp: Timestamp::fromUnixTime(value: $value));
     }
 
     /**
@@ -107,13 +147,26 @@ final readonly class Ksuid implements JsonSerializable
     }
 
     /**
+     * Creates a Ksuid from a Base62-encoded value, or returns null when the value is not one.
+     *
+     * @param string $value The Base62-encoded Ksuid value.
+     * @return Ksuid|null The created instance, or null if {@see Ksuid::fromString()} would refuse the value.
+     */
+    public static function tryFromString(string $value): ?Ksuid
+    {
+        $encoded = EncodedKsuid::tryFrom(value: $value);
+
+        return is_null($encoded) ? null : Ksuid::fromBytes(value: $encoded->toBytes());
+    }
+
+    /**
      * Returns the raw byte representation of the Ksuid.
      *
      * @return string The raw bytes.
      */
     public function bytes(): string
     {
-        return sprintf('%s%s', pack('N', $this->timestamp->getValue()), $this->payload->getValue());
+        return pack('Na16', $this->timestamp->getValue(), $this->payload->getValue());
     }
 
     /**
@@ -137,7 +190,8 @@ final readonly class Ksuid implements JsonSerializable
      */
     public function equals(Ksuid $other): bool
     {
-        return $other->bytes() === $this->bytes();
+        return $other->payload->getValue() === $this->payload->getValue()
+            && $other->timestamp->getValue() === $this->timestamp->getValue();
     }
 
     /**
@@ -196,6 +250,16 @@ final readonly class Ksuid implements JsonSerializable
      * @return string The Base62-encoded value.
      */
     public function jsonSerialize(): string
+    {
+        return $this->value();
+    }
+
+    /**
+     * Returns the Ksuid as a string, when it is cast to one.
+     *
+     * @return string The Base62-encoded value.
+     */
+    public function __toString(): string
     {
         return $this->value();
     }
