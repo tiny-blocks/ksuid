@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace TinyBlocks\Ksuid\Internal;
 
-use DateTime;
-use DateTimeZone;
 use TinyBlocks\Ksuid\Exceptions\TimestampOutOfRange;
 
 final readonly class Timestamp
@@ -33,9 +31,20 @@ final readonly class Timestamp
         return new Timestamp(value: $unpacked['uint']);
     }
 
+    public static function fromUnixTime(int $value): Timestamp
+    {
+        $maximum = (self::EPOCH + self::MAXIMUM);
+
+        if ($value < self::EPOCH || $value > $maximum) {
+            throw new TimestampOutOfRange(maximum: $maximum, minimum: self::EPOCH, timestamp: $value);
+        }
+
+        return new Timestamp(value: ($value - self::EPOCH));
+    }
+
     public static function fromCurrentTime(): Timestamp
     {
-        return new Timestamp(value: (time() - self::EPOCH));
+        return Timestamp::fromUnixTime(value: time());
     }
 
     public function getValue(): int
@@ -50,11 +59,6 @@ final readonly class Timestamp
 
     public function toUnixTimeFormatted(): string
     {
-        $timezone = new DateTimeZone(timezone: date_default_timezone_get());
-
-        return new DateTime()
-            ->setTimezone(timezone: $timezone)
-            ->setTimestamp(timestamp: $this->getUnixTime())
-            ->format(format: 'Y-m-d H:i:s O T');
+        return date('Y-m-d H:i:s O T', $this->getUnixTime());
     }
 }

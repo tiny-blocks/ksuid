@@ -15,6 +15,6 @@ final class InvalidKsuidForInspection extends RuntimeException
     {
         $template = 'The KSUID <%s> is not valid for inspection.';
 
-        parent::__construct(message: sprintf($template, $ksuid));
+        parent::__construct(message: sprintf($template, addcslashes($ksuid, "\0..\37\177..\377")));
     }
 }
