@@ -12,6 +12,7 @@ use TinyBlocks\Ksuid\Exceptions\InvalidKsuidForInspection;
 use TinyBlocks\Ksuid\Exceptions\InvalidPayloadSize;
 use TinyBlocks\Ksuid\Exceptions\TimestampOutOfRange;
 use TinyBlocks\Ksuid\Internal\EncodedKsuid;
+use TinyBlocks\Ksuid\Internal\JsonBehavior;
 use TinyBlocks\Ksuid\Internal\Payload;
 use TinyBlocks\Ksuid\Internal\Timestamp;
 use TinyBlocks\Mapper\ScalarCodec;
@@ -25,6 +26,8 @@ use TinyBlocks\Mapper\ScalarCodec;
 #[ScalarCodec(decode: 'fromString', encode: 'toString')]
 final readonly class Ksuid implements Stringable, JsonSerializable
 {
+    use JsonBehavior;
+
     public const int RAW_SIZE = 20;
     public const int ENCODED_SIZE = 27;
     private const string HASH_ALGORITHM = 'xxh128';
@@ -195,6 +198,18 @@ final readonly class Ksuid implements Stringable, JsonSerializable
     }
 
     /**
+     * Returns the Ksuid as JSON, the form <code>json_encode</code> writes.
+     *
+     * @return string The Base62-encoded value, quotes included.
+     */
+    public function toJson(): string
+    {
+        $template = '"%s"';
+
+        return sprintf($template, $this->value());
+    }
+
+    /**
      * Returns the payload as a hexadecimal string.
      *
      * @return string The hexadecimal payload.
@@ -242,16 +257,6 @@ final readonly class Ksuid implements Stringable, JsonSerializable
     public function timestamp(): int
     {
         return $this->timestamp->getValue();
-    }
-
-    /**
-     * Returns the Ksuid as a JSON string.
-     *
-     * @return string The Base62-encoded value.
-     */
-    public function jsonSerialize(): string
-    {
-        return $this->value();
     }
 
     /**

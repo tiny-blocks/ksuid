@@ -20,6 +20,7 @@
         - [hashCode](#hashcode)
     + [Converting](#converting)
         - [value and toString](#value-and-tostring)
+        - [toJson](#tojson)
         - [JSON](#json)
 * [FAQ](#faq)
 * [License](#license)
@@ -187,6 +188,14 @@ Both return the text, which always has 27 characters, the number in `Ksuid::ENCO
 
 ```php
 strlen(Ksuid::fromTimestamp(value: 0)->value()); # 27
+```
+
+#### toJson
+
+Returns the text between quotes, as `json_encode` writes it.
+
+```php
+Ksuid::fromString(value: '2QzPUGEaAKHhVcQYrqQodbiZat1')->toJson(); # "2QzPUGEaAKHhVcQYrqQodbiZat1"
 ```
 
 #### JSON
