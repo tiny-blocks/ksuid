@@ -2,8 +2,6 @@
 
 [![License](https://img.shields.io/badge/license-MIT-green)](https://github.com/tiny-blocks/ksuid/blob/main/LICENSE)
 
-Documentation: [tiny-blocks.github.io/ksuid](https://tiny-blocks.github.io/ksuid/)
-
 * [Overview](#overview)
 * [Installation](#installation)
 * [How to use](#how-to-use)
@@ -35,6 +33,8 @@ Each one holds a timestamp in seconds and 16 random bytes, written as 27 charact
 format can read.
 
 The order is exact to the second. Two identifiers created in the same second have no defined order.
+
+Documentation: [tiny-blocks.github.io/ksuid](https://tiny-blocks.github.io/ksuid/)
 
 ## Installation
 
