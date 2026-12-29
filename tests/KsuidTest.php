@@ -79,6 +79,9 @@ final class KsuidTest extends TestCase
 
         /** @Then the JSON carries the encoded value */
         self::assertSame('{"id":"0ujtsYcgvSTl8PAuAdqWYSMnLOv"}', $actual);
+
+        /** @And toJson gives the text of json_encode */
+        self::assertSame(json_encode($ksuid), $ksuid->toJson());
     }
 
     public function testRandomThenGeneratesValueOfEncodedSize(): void
