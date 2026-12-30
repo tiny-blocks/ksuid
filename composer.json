@@ -27,16 +27,16 @@
     },
     "require": {
         "php": "^8.5",
-        "tiny-blocks/encoder": "^4.0.6"
+        "tiny-blocks/encoder": "^4.0.11"
     },
     "require-dev": {
-        "ergebnis/composer-normalize": "^2.54",
+        "ergebnis/composer-normalize": "^2.59",
         "infection/infection": "^0.35",
         "phpstan/phpstan": "^2.4",
-        "phpunit/phpunit": "^13.4",
-        "slevomat/coding-standard": "^8.31",
+        "phpunit/phpunit": "^13.5",
+        "slevomat/coding-standard": "^8.32",
         "squizlabs/php_codesniffer": "^4.0",
-        "tiny-blocks/mapper": "^3.3"
+        "tiny-blocks/mapper": "^3.6"
     },
     "minimum-stability": "stable",
     "prefer-stable": true,

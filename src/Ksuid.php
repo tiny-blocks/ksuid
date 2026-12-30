@@ -183,8 +183,8 @@ final readonly class Ksuid implements Stringable, JsonSerializable
      */
     public function equals(Ksuid $other): bool
     {
-        return $other->payload->value() === $this->payload->value()
-            && $other->timestamp->value() === $this->timestamp->value();
+        return $this->payload->equals(other: $other->payload)
+            && $this->timestamp->equals(other: $other->timestamp);
     }
 
     /**

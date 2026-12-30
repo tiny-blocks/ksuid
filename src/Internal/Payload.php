@@ -38,4 +38,9 @@ final readonly class Payload
     {
         return $this->value;
     }
+
+    public function equals(Payload $other): bool
+    {
+        return $this->value === $other->value;
+    }
 }
