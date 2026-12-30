@@ -64,7 +64,7 @@ final readonly class Ksuid implements Stringable, JsonSerializable
     /**
      * Creates a Ksuid from its raw bytes.
      *
-     * <p>Reads back what <code>{@see Ksuid::bytes()}</code> returns.</p>
+     * <p>Reads back what <code>{@see Ksuid::toBytes()}</code> returns.</p>
      *
      * @param string $value The 20 raw bytes, timestamp first.
      * @return Ksuid The created instance.
@@ -126,18 +126,6 @@ final readonly class Ksuid implements Stringable, JsonSerializable
     }
 
     /**
-     * Creates a Ksuid from a Unix time with a random payload.
-     *
-     * @param int $value The Unix time in seconds.
-     * @return Ksuid The created instance.
-     * @throws TimestampOutOfRange If the time is outside the range of the timestamp, from 2014 to 2150.
-     */
-    public static function fromUnixTime(int $value): Ksuid
-    {
-        return new Ksuid(payload: Payload::random(), timestamp: Timestamp::fromUnixTime(value: $value));
-    }
-
-    /**
      * Creates a Ksuid from a timestamp with a random payload.
      *
      * @param int $value The timestamp in seconds since the Ksuid epoch.
@@ -163,13 +151,15 @@ final readonly class Ksuid implements Stringable, JsonSerializable
     }
 
     /**
-     * Returns the raw byte representation of the Ksuid.
+     * Creates a Ksuid from a Unix time with a random payload.
      *
-     * @return string The raw bytes.
+     * @param int $value The Unix time in seconds.
+     * @return Ksuid The created instance.
+     * @throws TimestampOutOfRange If the time is outside the range of the timestamp, from 2014 to 2150.
      */
-    public function bytes(): string
+    public static function fromUnixSeconds(int $value): Ksuid
     {
-        return pack('Na16', $this->timestamp->getValue(), $this->payload->getValue());
+        return new Ksuid(payload: Payload::random(), timestamp: Timestamp::fromUnixSeconds(value: $value));
     }
 
     /**
@@ -179,7 +169,7 @@ final readonly class Ksuid implements Stringable, JsonSerializable
      */
     public function value(): string
     {
-        $encoder = Base62::from(value: $this->bytes());
+        $encoder = Base62::from(value: $this->toBytes());
         $encoded = $encoder->encode();
 
         return str_pad($encoded, self::ENCODED_SIZE, '0', STR_PAD_LEFT);
@@ -193,8 +183,8 @@ final readonly class Ksuid implements Stringable, JsonSerializable
      */
     public function equals(Ksuid $other): bool
     {
-        return $other->payload->getValue() === $this->payload->getValue()
-            && $other->timestamp->getValue() === $this->timestamp->getValue();
+        return $other->payload->value() === $this->payload->value()
+            && $other->timestamp->value() === $this->timestamp->value();
     }
 
     /**
@@ -216,7 +206,17 @@ final readonly class Ksuid implements Stringable, JsonSerializable
      */
     public function payload(): string
     {
-        return bin2hex($this->payload->getValue());
+        return bin2hex($this->payload->value());
+    }
+
+    /**
+     * Returns the raw byte representation of the Ksuid.
+     *
+     * @return string The raw bytes.
+     */
+    public function toBytes(): string
+    {
+        return pack('Na16', $this->timestamp->value(), $this->payload->value());
     }
 
     /**
@@ -226,7 +226,7 @@ final readonly class Ksuid implements Stringable, JsonSerializable
      */
     public function hashCode(): string
     {
-        return hash(self::HASH_ALGORITHM, $this->bytes());
+        return hash(self::HASH_ALGORITHM, $this->toBytes());
     }
 
     /**
@@ -240,23 +240,23 @@ final readonly class Ksuid implements Stringable, JsonSerializable
     }
 
     /**
-     * Returns the Unix time in seconds.
-     *
-     * @return int The Unix time.
-     */
-    public function unixTime(): int
-    {
-        return $this->timestamp->getUnixTime();
-    }
-
-    /**
      * Returns the Ksuid timestamp.
      *
      * @return int The timestamp in seconds since the Ksuid epoch.
      */
     public function timestamp(): int
     {
-        return $this->timestamp->getValue();
+        return $this->timestamp->value();
+    }
+
+    /**
+     * Returns the Unix time in seconds.
+     *
+     * @return int The Unix time.
+     */
+    public function toUnixSeconds(): int
+    {
+        return $this->timestamp->toUnixSeconds();
     }
 
     /**

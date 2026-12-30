@@ -31,7 +31,12 @@ final readonly class Timestamp
         return new Timestamp(value: $unpacked['uint']);
     }
 
-    public static function fromUnixTime(int $value): Timestamp
+    public static function fromCurrentTime(): Timestamp
+    {
+        return Timestamp::fromUnixSeconds(value: time());
+    }
+
+    public static function fromUnixSeconds(int $value): Timestamp
     {
         $maximum = (self::EPOCH + self::MAXIMUM);
 
@@ -42,23 +47,18 @@ final readonly class Timestamp
         return new Timestamp(value: ($value - self::EPOCH));
     }
 
-    public static function fromCurrentTime(): Timestamp
-    {
-        return Timestamp::fromUnixTime(value: time());
-    }
-
-    public function getValue(): int
+    public function value(): int
     {
         return $this->value;
     }
 
-    public function getUnixTime(): int
+    public function toUnixSeconds(): int
     {
         return ($this->value + self::EPOCH);
     }
 
     public function toUnixTimeFormatted(): string
     {
-        return date('Y-m-d H:i:s O T', $this->getUnixTime());
+        return date('Y-m-d H:i:s O T', $this->toUnixSeconds());
     }
 }

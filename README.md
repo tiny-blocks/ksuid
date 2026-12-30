@@ -9,7 +9,7 @@
         - [random](#random)
         - [fromString](#fromstring)
         - [fromBytes](#frombytes)
-        - [fromUnixTime](#fromunixtime)
+        - [fromUnixSeconds](#fromunixseconds)
         - [fromTimestamp](#fromtimestamp)
         - [from](#from)
     + [Reading](#reading)
@@ -56,7 +56,7 @@ use TinyBlocks\Ksuid\Ksuid;
 $ksuid = Ksuid::random();
 
 $ksuid->value();    # 2QzPUGEaAKHhVcQYrqQodbiZat1
-$ksuid->unixTime(); # 1686353450
+$ksuid->toUnixSeconds(); # 1686353450
 
 $stored = Ksuid::fromString(value: $ksuid->value());
 
@@ -88,22 +88,22 @@ Raises `InvalidKsuid` when the text is not made of 27 digits and letters, or is 
 
 #### fromBytes
 
-Reads the 20 raw bytes that `bytes` returns.
+Reads the 20 raw bytes that `toBytes` returns.
 
 ```php
 $ksuid = Ksuid::random();
-Ksuid::fromBytes(value: $ksuid->bytes())->equals(other: $ksuid); # true
+Ksuid::fromBytes(value: $ksuid->toBytes())->equals(other: $ksuid); # true
 ```
 
 Raises `InvalidKsuid` when the value does not have 20 bytes, the number in `Ksuid::RAW_SIZE`.
 
-#### fromUnixTime
+#### fromUnixSeconds
 
 Creates an identifier from a Unix time in seconds and random bytes. Use it to give an existing record an identifier that
 sorts by the date of the record.
 
 ```php
-Ksuid::fromUnixTime(value: 1686353450)->unixTime(); # 1686353450
+Ksuid::fromUnixSeconds(value: 1686353450)->toUnixSeconds(); # 1686353450
 ```
 
 Raises `TimestampOutOfRange` for the reason given in [fromTimestamp](#fromtimestamp).
@@ -113,7 +113,7 @@ Raises `TimestampOutOfRange` for the reason given in [fromTimestamp](#fromtimest
 Creates an identifier from a timestamp and random bytes.
 
 ```php
-Ksuid::fromTimestamp(value: 286353450)->unixTime(); # 1686353450
+Ksuid::fromTimestamp(value: 286353450)->toUnixSeconds(); # 1686353450
 ```
 
 **A timestamp is not a Unix time.** It counts the seconds since the Ksuid epoch, which is `1400000000` in Unix time.
@@ -139,12 +139,12 @@ in [fromTimestamp](#fromtimestamp).
 
 The examples come from the identifier `2QzPUGEaAKHhVcQYrqQodbiZat1`.
 
-| Method      | Returns                                              | Example                            |
-|-------------|------------------------------------------------------|------------------------------------|
-| `unixTime`  | The creation time, in seconds of Unix time.          | `1686353450`                       |
-| `timestamp` | The creation time, in seconds since the Ksuid epoch. | `286353450`                        |
-| `payload`   | The random bytes, in hexadecimal.                    | `464932c1194da98e752145d72b8f0aab` |
-| `bytes`     | The 20 raw bytes, timestamp first.                   | Binary data.                       |
+| Method          | Returns                                              | Example                            |
+|-----------------|------------------------------------------------------|------------------------------------|
+| `toUnixSeconds` | The creation time, in seconds of Unix time.          | `1686353450`                       |
+| `timestamp`     | The creation time, in seconds since the Ksuid epoch. | `286353450`                        |
+| `payload`       | The random bytes, in hexadecimal.                    | `464932c1194da98e752145d72b8f0aab` |
+| `toBytes`       | The 20 raw bytes, timestamp first.                   | Binary data.                       |
 
 Anyone who has the identifier can read its creation time.
 
@@ -237,8 +237,8 @@ Store the text of `value` in a column of 27 characters with a case-sensitive bin
 MySQL. With another collation, two identifiers that differ only in letter case look the same, and the order by creation
 time is lost.
 
-To save space, store the result of `bytes` in a binary column of 20 bytes, which sorts in the same way, and read it back
-with [fromBytes](#frombytes).
+To save space, store the result of `toBytes` in a binary column of 20 bytes, which sorts in the same way, and read it
+back with [fromBytes](#frombytes).
 
 ## License
 
