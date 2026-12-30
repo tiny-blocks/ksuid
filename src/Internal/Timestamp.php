@@ -52,6 +52,11 @@ final readonly class Timestamp
         return $this->value;
     }
 
+    public function equals(Timestamp $other): bool
+    {
+        return $this->value === $other->value;
+    }
+
     public function toUnixSeconds(): int
     {
         return ($this->value + self::EPOCH);
