@@ -34,7 +34,7 @@ final readonly class Payload
         return new Payload(value: substr($value, -self::PAYLOAD_BYTES));
     }
 
-    public function getValue(): string
+    public function value(): string
     {
         return $this->value;
     }

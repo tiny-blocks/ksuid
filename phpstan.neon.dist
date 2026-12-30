@@ -12,5 +12,5 @@ parameters:
           path: src/Internal/Timestamp.php
         # Data providers and array-shaped test inputs carry no value type. Tests route through ignoreErrors, not PHPDoc.
         - identifier: missingType.iterableValue
-          path: tests/KsuidTest.php
+          path: tests/Unit/KsuidTest.php
     reportUnmatchedIgnoredErrors: true

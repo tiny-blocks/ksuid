@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Test\TinyBlocks\Ksuid;
+namespace Test\TinyBlocks\Ksuid\Unit;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -53,8 +53,8 @@ final class KsuidTest extends TestCase
         $ksuid = Ksuid::random();
 
         /** @Then its date lies between the start of the scenario and now */
-        self::assertGreaterThanOrEqual($before, $ksuid->unixTime());
-        self::assertLessThanOrEqual(time(), $ksuid->unixTime());
+        self::assertGreaterThanOrEqual($before, $ksuid->toUnixSeconds());
+        self::assertLessThanOrEqual(time(), $ksuid->toUnixSeconds());
     }
 
     public function testToStringThenReturnsTheEncodedValue(): void
@@ -90,7 +90,7 @@ final class KsuidTest extends TestCase
         $ksuid = Ksuid::random();
 
         /** @Then it exposes raw bytes and a Base62 value of the encoded size */
-        self::assertSame(20, strlen($ksuid->bytes()));
+        self::assertSame(20, strlen($ksuid->toBytes()));
         self::assertSame(Ksuid::ENCODED_SIZE, strlen($ksuid->value()));
     }
 
@@ -106,19 +106,6 @@ final class KsuidTest extends TestCase
         self::assertSame('/orders/0ujtsYcgvSTl8PAuAdqWYSMnLOv', $actual);
     }
 
-    #[DataProvider('providerForUnixTimes')]
-    public function testFromUnixTimeWhenInRangeThenKeepsTheTime(int $unixTime, int $timestamp): void
-    {
-        /** @Given a Unix time that a Ksuid can hold, with its distance from the Ksuid epoch */
-
-        /** @When a Ksuid is created from the Unix time */
-        $ksuid = Ksuid::fromUnixTime(value: $unixTime);
-
-        /** @Then it holds that time */
-        self::assertSame($unixTime, $ksuid->unixTime());
-        self::assertSame($timestamp, $ksuid->timestamp());
-    }
-
     #[DataProvider('providerForDifferentKsuids')]
     public function testEqualsWhenComponentDiffersThenIsNotEqual(Ksuid $ksuid, Ksuid $other): void
     {
@@ -132,6 +119,19 @@ final class KsuidTest extends TestCase
         self::assertNotSame($ksuid->hashCode(), $other->hashCode());
     }
 
+    #[DataProvider('providerForUnixTimes')]
+    public function testFromUnixSecondsWhenInRangeThenKeepsTheTime(int $unixTime, int $timestamp): void
+    {
+        /** @Given a Unix time that a Ksuid can hold, with its distance from the Ksuid epoch */
+
+        /** @When a Ksuid is created from the Unix time */
+        $ksuid = Ksuid::fromUnixSeconds(value: $unixTime);
+
+        /** @Then it holds that time */
+        self::assertSame($unixTime, $ksuid->toUnixSeconds());
+        self::assertSame($timestamp, $ksuid->timestamp());
+    }
+
     public function testFromWhenTimestampGivenThenComputesUnixTime(): void
     {
         /** @Given a timestamp in seconds since the Ksuid epoch */
@@ -142,7 +142,7 @@ final class KsuidTest extends TestCase
 
         /** @Then it keeps the timestamp and derives the Unix time */
         self::assertSame($timestamp, $ksuid->timestamp());
-        self::assertSame(1507611700, $ksuid->unixTime());
+        self::assertSame(1507611700, $ksuid->toUnixSeconds());
     }
 
     #[DataProvider('providerForReferenceKsuids')]
@@ -159,7 +159,7 @@ final class KsuidTest extends TestCase
 
         /** @Then it is written as the published value and as the same bytes */
         self::assertSame($value, $ksuid->value());
-        self::assertSame($bytes, $ksuid->bytes());
+        self::assertSame($bytes, $ksuid->toBytes());
     }
 
     public function testValueWhenEncodedShorterThanSizeThenLeftPadded(): void
@@ -310,7 +310,7 @@ final class KsuidTest extends TestCase
         self::assertSame($value, $ksuid->value());
         self::assertSame($payload, $ksuid->payload());
         self::assertSame($timestamp, $ksuid->timestamp());
-        self::assertSame(20, strlen($ksuid->bytes()));
+        self::assertSame(20, strlen($ksuid->toBytes()));
     }
 
     #[DataProvider('providerForMalformedKsuids')]
@@ -393,7 +393,7 @@ final class KsuidTest extends TestCase
         self::assertSame($timestamp, $ksuid->timestamp());
         self::assertSame(bin2hex($payload), $ksuid->payload());
         self::assertSame('0uk1Hbc9dQ9pxyTqJ93IUrfhdGq', $ksuid->value());
-        self::assertSame(20, strlen($ksuid->bytes()));
+        self::assertSame(20, strlen($ksuid->toBytes()));
     }
 
     #[DataProvider('providerForUnprintableKsuids')]
@@ -439,20 +439,6 @@ final class KsuidTest extends TestCase
         self::assertSame($value, $ksuid->value());
     }
 
-    #[DataProvider('providerForUnixTimesOutOfRange')]
-    public function testFromUnixTimeWhenOutOfRangeThenThrowsTimestampOutOfRange(int $unixTime): void
-    {
-        /** @Given a Unix time that no Ksuid can hold */
-
-        /** @Then a TimestampOutOfRange is raised describing the Unix time and its range */
-        $template = 'Timestamp <%s> is out of range. It must be between <1400000000> and <5694967295>.';
-        $this->expectException(TimestampOutOfRange::class);
-        $this->expectExceptionMessage(sprintf($template, $unixTime));
-
-        /** @When a Ksuid is created from the Unix time */
-        Ksuid::fromUnixTime(value: $unixTime);
-    }
-
     public function testToObjectWhenPropertyIsEncodedValueThenReadsTheKsuidBack(): void
     {
         /** @Given a shipment written with the encoded value of its identifier */
@@ -489,6 +475,20 @@ final class KsuidTest extends TestCase
 
         /** @When a Ksuid is created from the timestamp */
         Ksuid::from(payload: str_repeat("\x00", 16), timestamp: $timestamp);
+    }
+
+    #[DataProvider('providerForUnixTimesOutOfRange')]
+    public function testFromUnixSecondsWhenOutOfRangeThenThrowsTimestampOutOfRange(int $unixTime): void
+    {
+        /** @Given a Unix time that no Ksuid can hold */
+
+        /** @Then a TimestampOutOfRange is raised describing the Unix time and its range */
+        $template = 'Timestamp <%s> is out of range. It must be between <1400000000> and <5694967295>.';
+        $this->expectException(TimestampOutOfRange::class);
+        $this->expectExceptionMessage(sprintf($template, $unixTime));
+
+        /** @When a Ksuid is created from the Unix time */
+        Ksuid::fromUnixSeconds(value: $unixTime);
     }
 
     public function testInspectFromWhenLengthInvalidThenThrowsInvalidKsuidForInspection(): void
