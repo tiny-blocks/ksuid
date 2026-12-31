@@ -27,7 +27,8 @@
     },
     "require": {
         "php": "^8.5",
-        "tiny-blocks/encoder": "^4.0.11"
+        "tiny-blocks/encoder": "^4.0.11",
+        "tiny-blocks/time": "^2.13"
     },
     "require-dev": {
         "ergebnis/composer-normalize": "^2.59",
