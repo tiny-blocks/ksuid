@@ -12,9 +12,9 @@ use TinyBlocks\Ksuid\Exceptions\InvalidKsuidForInspection;
 use TinyBlocks\Ksuid\Exceptions\InvalidPayloadSize;
 use TinyBlocks\Ksuid\Exceptions\TimestampOutOfRange;
 use TinyBlocks\Ksuid\Internal\EncodedKsuid;
-use TinyBlocks\Ksuid\Internal\JsonBehavior;
 use TinyBlocks\Ksuid\Internal\Payload;
 use TinyBlocks\Ksuid\Internal\Timestamp;
+use TinyBlocks\Mapper\JsonBehavior;
 use TinyBlocks\Mapper\ScalarCodec;
 
 /**

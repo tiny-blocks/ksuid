@@ -28,6 +28,7 @@
     "require": {
         "php": "^8.5",
         "tiny-blocks/encoder": "^4.0.11",
+        "tiny-blocks/mapper": "^3.7",
         "tiny-blocks/time": "^2.13"
     },
     "require-dev": {
@@ -36,8 +37,7 @@
         "phpstan/phpstan": "^2.4",
         "phpunit/phpunit": "^13.5",
         "slevomat/coding-standard": "^8.32",
-        "squizlabs/php_codesniffer": "^4.0",
-        "tiny-blocks/mapper": "^3.6"
+        "squizlabs/php_codesniffer": "^4.0"
     },
     "minimum-stability": "stable",
     "prefer-stable": true,
