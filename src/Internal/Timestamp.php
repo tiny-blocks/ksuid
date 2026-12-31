@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace TinyBlocks\Ksuid\Internal;
 
 use TinyBlocks\Ksuid\Exceptions\TimestampOutOfRange;
+use TinyBlocks\Time\Instant;
+use TinyBlocks\Time\Timezone;
 
 final readonly class Timestamp
 {
@@ -33,7 +35,7 @@ final readonly class Timestamp
 
     public static function fromCurrentTime(): Timestamp
     {
-        return Timestamp::fromUnixSeconds(value: time());
+        return Timestamp::fromUnixSeconds(value: Instant::now()->toUnixSeconds());
     }
 
     public static function fromUnixSeconds(int $value): Timestamp
@@ -64,6 +66,9 @@ final readonly class Timestamp
 
     public function toUnixTimeFormatted(): string
     {
-        return date('Y-m-d H:i:s O T', $this->toUnixSeconds());
+        return Instant::fromUnixSeconds(seconds: $this->toUnixSeconds())
+            ->toDateTimeImmutable()
+            ->setTimezone(Timezone::local()->toDateTimeZone())
+            ->format('Y-m-d H:i:s O T');
     }
 }
