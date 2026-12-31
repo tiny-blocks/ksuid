@@ -90,6 +90,10 @@ Ksuid::tryFromString(value: 'not a ksuid'); # null
 Does the same as [Ksuid::fromString](#ksuidfromstring). In spite of its name, it takes the text of the whole identifier,
 and not a payload. For a payload, use [Ksuid::from](#ksuidfrom).
 
+```php
+Ksuid::fromPayload(value: '2QzPUGEaAKHhVcQYrqQodbiZat1')->toUnixSeconds(); # 1686353450
+```
+
 Raises `InvalidKsuid` for the same texts.
 
 #### Ksuid::fromBytes
@@ -199,6 +203,10 @@ strlen(Ksuid::fromTimestamp(value: 0)->value()); # 27
 #### Ksuid::toString
 
 Returns the same text as [Ksuid::value](#ksuidvalue).
+
+```php
+Ksuid::fromString(value: '2QzPUGEaAKHhVcQYrqQodbiZat1')->toString(); # 2QzPUGEaAKHhVcQYrqQodbiZat1
+```
 
 #### Ksuid::toUnixSeconds
 
